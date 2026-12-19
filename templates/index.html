@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lembar Ukur Tulang Belakang — klasifikasi dengan ANN</title>
+<meta name="description" content="Klasifikasi kondisi tulang belakang (Normal, Hernia, Spondylolisthesis) dari enam parameter biomekanik menggunakan Artificial Neural Network.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231b2a32'/><path d='M10 8h12M11 13h10M12 18h8M13 23h6' stroke='%23f3eee4' stroke-width='2.4' stroke-linecap='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <span class="mark"><i></i><i></i><i></i><i></i></span>
+    <span class="brand">Lembar Ukur</span>
+    <span class="meta">TA-11 · Pembelajaran Mesin · Universitas Bale Bandung</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="kicker">Klasifikasi dengan Artificial Neural Network</p>
+    <h1>Enam sudut, <em>tiga kemungkinan</em> kondisi tulang belakang.</h1>
+    <p class="lede">Atur parameter biomekanik panggul dan lumbar. Jaringan saraf yang dilatih pada 310 data pasien akan menimbang apakah polanya lebih dekat ke <b>Normal</b>, <b>Hernia diskus</b>, atau <b>Spondylolisthesis</b>.</p>
+  </section>
+
+  <section class="bench" aria-label="Alat klasifikasi">
+    <form class="sheet card" id="form" autocomplete="off" onsubmit="return false">
+      <div class="card-head">
+        <h2>Parameter ukur</h2>
+        <div class="presets" role="group" aria-label="Contoh data">
+          <span>Muat contoh</span>
+          <button type="button" data-preset="Normal">Normal</button>
+          <button type="button" data-preset="Hernia">Hernia</button>
+          <button type="button" data-preset="Spondylolisthesis">Spondylo.</button>
+        </div>
+      </div>
+
+      <div class="field" data-key="pelvic_tilt">
+        <label for="pelvic_tilt"><span>Pelvic tilt</span><small>derajat</small></label>
+        <input class="num" id="pelvic_tilt" type="number" step="0.1" inputmode="decimal">
+        <input class="rng" type="range" aria-label="Pelvic tilt" min="-10" max="50" step="0.1">
+        <p class="hint">Kemiringan panggul terhadap garis vertikal. Data latih: −6,6 – 49,4</p>
+      </div>
+      <div class="field" data-key="sacral_slope">
+        <label for="sacral_slope"><span>Sacral slope</span><small>derajat</small></label>
+        <input class="num" id="sacral_slope" type="number" step="0.1" inputmode="decimal">
+        <input class="rng" type="range" aria-label="Sacral slope" min="10" max="125" step="0.1">
+        <p class="hint">Sudut pelat sakrum terhadap garis horizontal. Data latih: 13,4 – 121,4</p>
+      </div>
+
+      <div class="derived">
+        <div>
+          <span class="dl">Pelvic incidence</span>
+          <span class="dh">dihitung otomatis = pelvic tilt + sacral slope</span>
+        </div>
+        <output id="pi" class="pi-val">—</output>
+      </div>
+
+      <div class="field" data-key="lumbar_lordosis_angle">
+        <label for="lumbar_lordosis_angle"><span>Lumbar lordosis angle</span><small>derajat</small></label>
+        <input class="num" id="lumbar_lordosis_angle" type="number" step="0.1" inputmode="decimal">
+        <input class="rng" type="range" aria-label="Lumbar lordosis angle" min="10" max="130" step="0.1">
+        <p class="hint">Lengkung ke depan pada tulang lumbar. Data latih: 14,0 – 125,7</p>
+      </div>
+      <div class="field" data-key="pelvic_radius">
+        <label for="pelvic_radius"><span>Pelvic radius</span><small>mm</small></label>
+        <input class="num" id="pelvic_radius" type="number" step="0.1" inputmode="decimal">
+        <input class="rng" type="range" aria-label="Pelvic radius" min="65" max="165" step="0.1">
+        <p class="hint">Jarak dari sumbu pinggul ke sudut sakrum. Data latih: 70,1 – 163,1</p>
+      </div>
+      <div class="field" data-key="degree_spondylolisthesis">
+        <label for="degree_spondylolisthesis"><span>Degree of spondylolisthesis</span><small>derajat slip</small></label>
+        <input class="num" id="degree_spondylolisthesis" type="number" step="0.1" inputmode="decimal">
+        <input class="rng" type="range" aria-label="Degree of spondylolisthesis" min="-15" max="150" step="0.1">
+        <p class="hint">Seberapa jauh ruas tergelincir ke depan. Data latih: −11,1 – 418,5</p>
+      </div>
+    </form>
+
+    <aside class="side">
+      <div class="card diagram">
+        <div class="card-head"><h2>Diagram sagital</h2><span class="tag">skema, bukan citra pasien</span></div>
+        <svg id="dia" viewBox="0 0 420 300" role="img" aria-label="Skema panggul tampak samping yang berubah mengikuti nilai pelvic tilt dan sacral slope"></svg>
+      </div>
+
+      <div class="card result" id="result" aria-live="polite">
+        <div class="card-head"><h2>Hasil klasifikasi</h2><span class="tag" id="status">menunggu</span></div>
+        <div class="verdict">
+          <span class="dot" id="vdot"></span>
+          <div>
+            <div class="vlabel" id="vlabel">—</div>
+            <div class="vconf" id="vconf">&nbsp;</div>
+          </div>
+        </div>
+        <ul class="bars" id="bars">
+          <li data-c="Normal"><span>Normal</span><div class="track"><i></i></div><b>0%</b></li>
+          <li data-c="Hernia"><span>Hernia</span><div class="track"><i></i></div><b>0%</b></li>
+          <li data-c="Spondylolisthesis"><span>Spondylolisthesis</span><div class="track"><i></i></div><b>0%</b></li>
+        </ul>
+        <p class="vnote" id="vnote"></p>
+        <div class="warns" id="warns"></div>
+      </div>
+    </aside>
+  </section>
+
+  <section class="about">
+    <div class="about-head">
+      <p class="kicker">Di balik layar</p>
+      <h2>Jaringan kecil, <em>evaluasi jujur.</em></h2>
+    </div>
+
+    <div class="stats">
+      <div><b>83,9%</b><span>akurasi pada 62 data uji</span></div>
+      <div><b>0,817</b><span>macro F1-score</span></div>
+      <div><b>310</b><span>sampel, 6 fitur, 3 kelas</span></div>
+      <div><b>915</b><span>parameter terlatih</span></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head"><h3>Arsitektur</h3><span class="tag">Keras → NumPy</span></div>
+        <div class="arch" aria-label="Arsitektur 6-32-16-8-3">
+          <div><b>6</b><span>input</span></div><i>→</i>
+          <div><b>32</b><span>ReLU · drop 0,3</span></div><i>→</i>
+          <div><b>16</b><span>ReLU · drop 0,2</span></div><i>→</i>
+          <div><b>8</b><span>ReLU</span></div><i>→</i>
+          <div class="out"><b>3</b><span>softmax</span></div>
+        </div>
+        <p class="small">Dilatih dengan Adam (lr 0,001), categorical cross-entropy, bobot kelas seimbang, dan early stopping. Fitur distandardisasi memakai rata-rata dan simpangan baku data latih.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Confusion matrix</h3><span class="tag">data uji</span></div>
+        <table class="cm">
+          <thead><tr><th></th><th colspan="3">Prediksi</th></tr>
+          <tr><th>Aktual</th><th>Hernia</th><th>Normal</th><th>Spondylo.</th></tr></thead>
+          <tbody>
+            <tr><th>Hernia</th><td class="hit">9</td><td>3</td><td class="z">0</td></tr>
+            <tr><th>Normal</th><td>3</td><td class="hit">17</td><td class="z">0</td></tr>
+            <tr><th>Spondylo.</th><td class="z">0</td><td>4</td><td class="hit">26</td></tr>
+          </tbody>
+        </table>
+        <p class="small">Kesalahan terbanyak ada di antara Normal dan Hernia, yang nilai rata-rata fiturnya memang berdekatan.</p>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      <b>Catatan penting.</b> Ini proyek akademik pada dataset publik yang kecil. Model tidak boleh dipakai sebagai alat diagnosis; keputusan klinis tetap memerlukan pemeriksaan dokter.
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Dataset: Vertebral Column 3C, UCI Machine Learning Repository</span>
+    <span>Teknik Informatika · Universitas Bale Bandung</span>
+  </div>
+</footer>
+
+<script>window.META = {{ meta | tojson }};</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
